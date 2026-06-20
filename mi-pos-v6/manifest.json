@@ -1,0 +1,14 @@
+{
+  "name": "Mi POS",
+  "short_name": "Kaf's",
+  "description": "Sistema POS personal — proyecto de portafolio",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f0e0d",
+  "theme_color": "#e8a020",
+  "orientation": "any",
+  "icons": [
+    { "src": "logo.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="theme-color" content="#e8a020"/>
+  <title>Mi POS</title>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+</head>
+<body>
+
+<!-- ██ MODAL CONTRASEÑA ██ -->
+<div id="passwordModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <div class="modal-logo">🔐</div>
+    <h2>Área Restringida</h2>
+    <p>Solo para administradores.</p>
+    <div class="form-group">
+      <label>Contraseña</label>
+      <input type="password" id="passwordInput" placeholder="••••" autocomplete="off"/>
+    </div>
+    <div class="modal-error hidden" id="passwordError">Contraseña incorrecta.</div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closePasswordModal()">Cancelar</button>
+      <button class="btn-confirm" onclick="checkPassword()"><i class="fas fa-unlock"></i> Entrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ██ MODAL ROL ██ -->
+<div id="roleModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2>👤 Cambiar Rol</h2>
+    <p style="color:var(--text-3);font-size:.8rem;margin-bottom:.75rem">Selecciona tu rol en este dispositivo.</p>
+    <div class="form-group">
+      <label>Rol</label>
+      <select id="roleSelect">
+        <option value="cajero">👨‍💼 Cajero — toma pedidos y cobra</option>
+        <option value="cocinero">👨‍🍳 Cocinero — solo ve la cocina</option>
+        <option value="admin">🔑 Administrador — acceso total</option>
+      </select>
+    </div>
+    <div class="form-group" id="rolePwdGroup">
+      <label>Contraseña de administrador</label>
+      <input type="password" id="rolePasswordInput" placeholder="Solo requerida para Admin" autocomplete="off"/>
+    </div>
+    <div class="modal-error hidden" id="roleError">Contraseña incorrecta.</div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeRoleModal()">Cancelar</button>
+      <button class="btn-confirm" onclick="saveRole()"><i class="fas fa-check"></i> Aplicar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ██ MODAL NOTA ██ -->
+<div id="noteModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2>Nota del Producto</h2>
+    <p id="noteProductName" style="color:var(--amber);font-weight:700;font-size:.9rem;margin-bottom:.75rem"></p>
+    <div class="form-group">
+      <label>Instrucción especial</label>
+      <textarea id="noteInput" placeholder="Ej: sin cebolla, extra salsa..." rows="3"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeNoteModal()">Cancelar</button>
+      <button class="btn-confirm" onclick="saveNote()"><i class="fas fa-check"></i> Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ██ MODAL CERRAR CUENTA ██ -->
+<div id="closeAccountModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2>Cerrar Cuenta</h2>
+    <div id="closeAccountSummary" style="margin-bottom:1rem"></div>
+    <div class="form-group">
+      <label>Indicaciones (opcional)</label>
+      <textarea id="orderInstructions" rows="2" placeholder="Ej: sin cebolla, extra salsa..."></textarea>
+    </div>
+    <div class="form-group">
+      <label>Método de pago</label>
+      <div class="payment-methods">
+        <button class="pay-btn active" data-method="efectivo" onclick="selectPayment(this)">💵 Efectivo</button>
+        <button class="pay-btn" data-method="tarjeta" onclick="selectPayment(this)">💳 Tarjeta</button>
+        <button class="pay-btn" data-method="transferencia" onclick="selectPayment(this)">📲 Nequi</button>
+      </div>
+    </div>
+    <div id="cashSection" class="cash-section">
+      <div class="form-group" style="margin-bottom:.4rem">
+        <label>Pago en efectivo</label>
+        <div class="price-input-wrap">
+          <span class="price-symbol">$</span>
+          <input type="number" id="cashReceivedInput" placeholder="Ej: 50000" oninput="calcChange()" min="0" inputmode="numeric"/>
+        </div>
+      </div>
+      <div id="changeRow" class="change-row" style="display:none">
+        <span>Cambio / Vuelto</span><strong id="changeAmount"></strong>
+      </div>
+    </div>
+    <!-- PROPINA -->
+    <div class="form-group">
+      <label>Propina (opcional)</label>
+      <div class="price-input-wrap">
+        <span class="price-symbol">$</span>
+        <input type="number" id="tipInput" placeholder="Ej: 2000" oninput="calcChange()" min="0" inputmode="numeric"/>
+      </div>
+    </div>
+    <div class="total-row-modal">
+      <span>TOTAL A COBRAR</span>
+      <span id="closeAccountTotal" class="modal-total-amt"></span>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeCloseAccountModal()">Cancelar</button>
+      <button class="btn-confirm" onclick="confirmCloseAccount()" style="background:var(--green);color:#0f0e0d">
+        <i class="fas fa-check-circle"></i> Confirmar Pago
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ██ MODAL DESCUENTO ██ -->
+<div id="discountModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2>🏷 Aplicar Descuento</h2>
+    <div class="form-group">
+      <label>Porcentaje de descuento</label>
+      <div class="price-input-wrap">
+        <input type="number" id="discountInput" placeholder="Ej: 10" min="0" max="100" inputmode="numeric"/>
+        <span class="price-symbol" style="left:auto;right:.75rem">%</span>
+      </div>
+    </div>
+    <div class="discount-presets">
+      <button class="discount-preset-btn" onclick="document.getElementById('discountInput').value=5">5%</button>
+      <button class="discount-preset-btn" onclick="document.getElementById('discountInput').value=10">10%</button>
+      <button class="discount-preset-btn" onclick="document.getElementById('discountInput').value=15">15%</button>
+      <button class="discount-preset-btn" onclick="document.getElementById('discountInput').value=20">20%</button>
+      <button class="discount-preset-btn" onclick="document.getElementById('discountInput').value=50">50%</button>
+      <button class="discount-preset-btn" onclick="document.getElementById('discountInput').value=100">Cortesía</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeDiscountModal()">Cancelar</button>
+      <button class="btn-confirm" onclick="applyDiscount()"><i class="fas fa-tag"></i> Aplicar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ██ MODAL TURNO ██ -->
+<div id="shiftModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2>🕐 Turno / Corte de Caja</h2>
+    <div id="shiftContent"></div>
+    <div class="modal-actions" style="margin-top:.75rem">
+      <button class="btn-cancel" onclick="closeShiftModal()">Cerrar</button>
+      <button class="btn-confirm" id="shiftBtnOpen" onclick="openShift()" style="background:var(--green);color:#0f0e0d"><i class="fas fa-play"></i> Iniciar Turno</button>
+      <button class="btn-confirm" id="shiftBtnClose" onclick="closeShift()" style="background:var(--red);color:white;display:none"><i class="fas fa-print"></i> Cerrar e Imprimir</button>
+    </div>
+  </div>
+</div>
+
+<!-- ██ MODAL COCINA ██ -->
+<div id="kitchenModal" class="modal-overlay hidden kitchen-overlay">
+  <div class="modal-box kitchen-modal-box">
+    <div class="kitchen-header">
+      <h2>🍽 Vista de Cocina</h2>
+      <div style="display:flex;gap:.5rem;align-items:center">
+        <span class="kitchen-hint">K = atajo de teclado</span>
+        <button class="btn-confirm" onclick="closeKitchenView()" style="padding:.35rem .9rem;font-size:.78rem">Cerrar</button>
+      </div>
+    </div>
+    <div id="kitchenList" class="kitchen-list"></div>
+  </div>
+</div>
+
+<!-- ██ MODAL CONTEO RÁPIDO ██ -->
+<div id="quickCountModal" class="modal-overlay hidden">
+  <div class="modal-box qc-modal-box">
+    <div class="qc-header">
+      <h2>📋 Conteo Rápido</h2>
+      <p class="qc-hint">Escribe cuánto hay físicamente · Enter avanza al siguiente</p>
+    </div>
+    <div id="quickCountRows" class="qc-rows"></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeQuickCount()">Cancelar</button>
+      <button class="btn-confirm" onclick="saveQuickCount()" style="background:var(--green);color:#0f0e0d"><i class="fas fa-save"></i> Guardar Conteo</button>
+    </div>
+  </div>
+</div>
+
+<!-- ██ MODAL AJUSTE ██ -->
+<div id="adjustModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2>🔧 Ajuste de Stock</h2>
+    <input type="hidden" id="adjustIngId"/>
+    <div class="adjust-current">
+      <span id="adjustIngName" style="font-weight:700;color:var(--amber)"></span>
+      <span>Stock actual: <strong id="adjustIngCurrent"></strong></span>
+    </div>
+    <div class="form-group">
+      <label>Razón del ajuste</label>
+      <select id="adjustReason">
+        <option value="merma">📉 Merma (se dañó / venció)</option>
+        <option value="ajuste">🔧 Corrección de conteo</option>
+        <option value="regalo">🎁 Regalo / cortesía</option>
+        <option value="devolucion">↩️ Devolución / ingreso</option>
+        <option value="compra">📦 Compra rápida</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Cantidad</label>
+      <input type="number" id="adjustQty" min="0.1" step="0.1" placeholder="Ej: 200" inputmode="decimal"/>
+    </div>
+    <div class="form-group">
+      <label>Nota (opcional)</label>
+      <input type="text" id="adjustNote" placeholder="Ej: se cayó el recipiente"/>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeAdjustModal()">Cancelar</button>
+      <button class="btn-confirm" onclick="saveAdjust()"><i class="fas fa-check"></i> Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ██ MODAL MOVIMIENTOS ██ -->
+<div id="movementsModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2>📜 Historial de Movimientos</h2>
+    <p id="movementsIngName" style="color:var(--amber);font-weight:700;margin-bottom:.75rem;font-size:.85rem"></p>
+    <div id="movementsList" class="movements-list"></div>
+    <div class="modal-actions"><button class="btn-confirm" onclick="closeMovementsModal()">Cerrar</button></div>
+  </div>
+</div>
+
+<!-- ██ MODAL SUGERENCIAS ██ -->
+<div id="suggestionsModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2>🛒 Sugerencias de Compra</h2>
+    <p style="color:var(--text-3);font-size:.78rem;margin-bottom:.75rem">Basado en ventas de los últimos 7 días</p>
+    <div id="suggestionsList" class="suggestions-list"></div>
+    <div class="modal-actions"><button class="btn-confirm" onclick="closeSuggestionsModal()">Cerrar</button></div>
+  </div>
+</div>
+
+<!-- ██ MODAL RENTABILIDAD ██ -->
+<div id="profitabilityModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2>📊 Rentabilidad por Producto</h2>
+    <p style="color:var(--text-3);font-size:.78rem;margin-bottom:.75rem">Margen calculado con costo de ingredientes.</p>
+    <div id="profitList" class="profit-list"></div>
+    <div class="modal-actions"><button class="btn-confirm" onclick="closeProfitabilityModal()">Cerrar</button></div>
+  </div>
+</div>
+
+<!-- ██ MODAL PRODUCTO ██ -->
+<div id="productModal" class="modal-overlay hidden">
+  <div class="modal-box product-modal-box">
+    <h2 id="productModalTitle">Nuevo Producto</h2>
+    <input type="hidden" id="editProductId"/>
+    <div class="product-img-zone" id="productImgZone" onclick="document.getElementById('productImgFile').click()">
+      <img id="productImgPreview" src="" alt="" style="display:none"/>
+      <div class="img-zone-placeholder" id="productImgPlaceholder">
+        <i class="fas fa-camera"></i><span>Agregar foto</span><small>JPG · PNG · WEBP</small>
+      </div>
+    </div>
+    <input type="file" id="productImgFile" accept="image/*" style="display:none" onchange="onProductImageChosen(event)"/>
+    <button class="btn-remove-img hidden" id="btnRemoveImg" onclick="removeProductImage(event)"><i class="fas fa-times"></i> Quitar foto</button>
+    <div class="product-form-grid">
+      <div class="form-group span2"><label>Nombre *</label><input type="text" id="productName" placeholder="Ej: Hamburguesa Especial"/></div>
+      <div class="form-group"><label>Categoría *</label>
+        <select id="productCategory">
+          <option value="Hamburguesas">🍔 Hamburguesas</option>
+          <option value="Acompañamientos">🍟 Acompañamientos</option>
+          <option value="Bebidas">🥤 Bebidas</option>
+          <option value="Combos">🎯 Combos</option>
+          <option value="Postres">🍦 Postres</option>
+          <option value="Perros">🌭 Perros</option>
+          <option value="Otro">📦 Otro</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Emoji</label><input type="text" id="productEmoji" placeholder="🍔" maxlength="4" class="emoji-input"/></div>
+      <div class="form-group span2"><label>Precio *</label><div class="price-input-wrap"><span class="price-symbol">$</span><input type="number" id="productPrice" placeholder="18000" min="0" inputmode="numeric"/></div></div>
+      <div class="form-group span2"><label>Descripción</label><textarea id="productDescription" placeholder="Ej: Carne de res, queso doble..." rows="2"></textarea></div>
+    </div>
+    <div class="ingredients-section">
+      <div class="ingredients-header">
+        <span><i class="fas fa-flask" style="margin-right:.4rem;color:var(--amber)"></i>Ingredientes</span>
+        <button class="btn-add-ing" onclick="addIngredientRow()"><i class="fas fa-plus"></i> Agregar</button>
+      </div>
+      <div id="ingredientRows" class="ingredient-rows"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeProductModal()">Cancelar</button>
+      <button class="btn-confirm" onclick="saveProduct()"><i class="fas fa-save"></i> Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ██ MODAL COMPRA ██ -->
+<div id="purchaseModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2>📦 Registrar Compra</h2>
+    <div class="form-group"><label>Ingrediente</label><select id="purchaseItem"></select></div>
+    <div class="form-group">
+      <label>Cantidad comprada</label>
+      <div style="display:flex;gap:.5rem;align-items:center">
+        <input type="number" id="purchaseQty" min="0.1" step="0.1" placeholder="Ej: 2000" style="flex:1" inputmode="decimal"/>
+        <span id="purchaseUnit" style="color:var(--text-3);font-weight:700;min-width:38px;font-size:.8rem"></span>
+      </div>
+      <small id="purchaseCPU" style="color:var(--text-3);font-size:.7rem;margin-top:.2rem;display:block"></small>
+    </div>
+    <div class="form-group"><label>Costo total (opcional)</label><div class="price-input-wrap"><span class="price-symbol">$</span><input type="number" id="purchaseCost" min="0" placeholder="Ej: 25000" inputmode="numeric"/></div></div>
+    <div class="form-group"><label>Nota (opcional)</label><input type="text" id="purchaseNote" placeholder="Ej: Makro · lote fresco"/></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closePurchaseModal()">Cancelar</button>
+      <button class="btn-confirm" onclick="savePurchase()"><i class="fas fa-check"></i> Registrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ██ MODAL INGREDIENTE ██ -->
+<div id="newIngredientModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2 id="ingModalTitle">Nuevo Ingrediente</h2>
+    <input type="hidden" id="editIngId"/>
+    <div class="form-group"><label>Nombre *</label><input type="text" id="ingName" placeholder="Ej: Carne de res"/></div>
+    <div class="form-group"><label>Unidad</label>
+      <select id="ingUnit">
+        <option value="g">Gramos (g)</option><option value="kg">Kilogramos (kg)</option>
+        <option value="unidad">Unidades</option><option value="ml">Mililitros (ml)</option>
+        <option value="L">Litros (L)</option><option value="porción">Porciones</option>
+      </select>
+    </div>
+    <div class="form-group"><label id="ingStockLabel">Stock inicial</label><input type="number" id="ingStock" min="0" placeholder="Ej: 5000" inputmode="decimal"/></div>
+    <div class="form-group"><label>Stock mínimo de alerta</label><input type="number" id="ingMinStock" min="0" placeholder="Ej: 500 — debajo de esto avisa"/></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeIngredientModal()">Cancelar</button>
+      <button class="btn-confirm" id="ingModalSaveBtn" onclick="saveIngredient()"><i class="fas fa-save"></i> Guardar</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ██ MODAL PROVEEDORES ██ -->
+<div id="suppliersModal" class="modal-overlay hidden">
+  <div class="modal-box suppliers-modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem">
+      <h2>🚚 Proveedores</h2>
+      <button class="btn-primary" onclick="openAddSupplier()" style="padding:.35rem .75rem;font-size:.75rem">
+        <i class="fas fa-plus"></i> Nuevo
+      </button>
+    </div>
+    <div id="suppliersAdminList" class="suppliers-list"></div>
+    <div class="modal-actions">
+      <button class="btn-confirm" onclick="closeSuppliersModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ██ MODAL FORMULARIO PROVEEDOR ██ -->
+<div id="supplierFormModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2 id="supplierModalTitle">Nuevo Proveedor</h2>
+    <input type="hidden" id="editSupplierId"/>
+    <div class="form-group">
+      <label>Nombre del proveedor *</label>
+      <input type="text" id="supplierName" placeholder="Ej: Frigorífico El Buen Corte"/>
+    </div>
+    <div class="form-group">
+      <label>Número de WhatsApp</label>
+      <div class="price-input-wrap">
+        <span class="price-symbol" style="width:auto;padding:0 .5rem;font-size:.75rem;color:#25d366"><i class="fab fa-whatsapp"></i></span>
+        <input type="tel" id="supplierPhone" placeholder="Ej: 3001234567" inputmode="numeric" style="padding-left:2.2rem"/>
+      </div>
+      <small style="color:var(--text-3);font-size:.68rem;margin-top:.2rem;display:block">Sin +57 ni espacios — solo el número</small>
+    </div>
+    <div class="form-group">
+      <label>Nota (opcional)</label>
+      <input type="text" id="supplierNote" placeholder="Ej: Entrega martes y viernes"/>
+    </div>
+    <div class="form-group">
+      <label>Ingredientes que provee</label>
+      <div id="supplierIngredientsList" class="supplier-ing-checks"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeSupplierFormModal()">Cancelar</button>
+      <button class="btn-confirm" onclick="saveSupplier()"><i class="fas fa-save"></i> Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ██ MODAL PEDIDO A PROVEEDOR ██ -->
+<div id="orderModal" class="modal-overlay hidden">
+  <div class="modal-box order-modal-box">
+    <input type="hidden" id="orderSupplierId"/>
+    <div class="order-modal-header">
+      <div>
+        <h2 id="orderModalTitle">Generar Pedido</h2>
+        <span id="orderModalPhone" style="font-size:.75rem;color:var(--text-3)"></span>
+      </div>
+    </div>
+    <!-- LISTA DE ITEMS EDITABLES -->
+    <div class="order-modal-body">
+      <div class="order-items-section">
+        <p class="order-section-label">✏️ Ajusta las cantidades y marca lo que necesitas</p>
+        <div id="orderItemsList" class="order-items-list"></div>
+        <div class="form-group" style="margin-top:.65rem">
+          <label>Nota adicional (opcional)</label>
+          <input type="text" id="orderNote" placeholder="Ej: urgente, entrega mañana..." oninput="updateOrderPreview()"/>
+        </div>
+      </div>
+      <!-- PREVIEW DEL MENSAJE -->
+      <div class="order-preview-section">
+        <p class="order-section-label">👁 Vista previa del mensaje de WhatsApp</p>
+        <pre id="orderPreview" class="order-preview-text"></pre>
+        <p id="orderCostEstimate" class="order-cost-estimate"></p>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeOrderModal()">Cancelar</button>
+      <button class="btn-secondary" onclick="copyOrderText()" style="display:flex;align-items:center;gap:.4rem">
+        <i class="fas fa-copy"></i> Copiar
+      </button>
+      <button class="btn-confirm" onclick="sendWhatsApp()" style="background:#25d366;color:white">
+        <i class="fab fa-whatsapp"></i> Enviar por WhatsApp
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ██ BANNER RESPALDO ██ -->
+<div id="backupBanner" class="backup-banner" style="display:none">
+  <div class="backup-banner-content">
+    <i class="fas fa-download"></i>
+    <span>Han pasado 7 días sin respaldo. ¿Descargar ahora?</span>
+  </div>
+  <div class="backup-banner-actions">
+    <button class="backup-btn-yes" onclick="autoBackup()"><i class="fas fa-download"></i> Descargar</button>
+    <button class="backup-btn-no" onclick="dismissBackupBanner()">Después</button>
+  </div>
+</div>
+
+<!-- ██ MODAL CONFIRMAR ANULACIÓN ██ -->
+<div id="confirmDeleteModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <div class="modal-logo" style="font-size:2rem">⚠️</div>
+    <h2>Anular Venta</h2>
+    <p id="confirmDeleteSaleText" style="color:var(--text-2);font-size:.85rem;margin:.5rem 0 1rem;text-align:center"></p>
+    <input type="hidden" id="confirmDeleteSaleId"/>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeConfirmDeleteModal()">Cancelar</button>
+      <button class="btn-confirm" onclick="doDeleteSale()" style="background:var(--red);color:white">
+        <i class="fas fa-trash"></i> Sí, anular
+      </button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<!-- ██ APP ██ -->
+<div class="app">
+  <header class="app-header">
+    <div class="header-logo">
+      <img src="logo.png" alt="Mi POS" id="logoImg" onerror="this.style.display='none';document.getElementById('logoFallback').style.display='flex'"/>
+      <div id="logoFallback" class="logo-fallback" style="display:none"><span class="logo-text">POS</span></div>
+    </div>
+    <div class="header-center">
+      <h1 class="header-title">Mi <span>Restaurante</span></h1>
+      <p class="header-date" id="headerDate"></p>
+    </div>
+    <div class="header-actions">
+      <!-- ROL BADGE -->
+      <button class="role-badge-btn" id="roleBadge" onclick="openRoleModal()" data-role="cajero">Cajero</button>
+      <button class="shift-btn" onclick="openShiftModal()" title="Turno / Corte de caja">
+        <span id="shiftBadge" class="shift-badge"></span>
+        <i class="fas fa-clock"></i>
+        <span class="shift-btn-label">Turno</span>
+      </button>
+      <div class="db-status"><span id="dbDot" class="db-dot"></span><span id="dbText" class="db-text">Local</span></div>
+      <button class="dark-toggle" onclick="toggleDark()"><i class="fas fa-moon" id="darkIcon"></i></button>
+    </div>
+  </header>
+
+  <nav class="app-nav">
+    <button class="nav-btn active" onclick="switchSection('orders',this)"><i class="fas fa-utensils"></i><span>Pedidos</span></button>
+    <button class="nav-btn" onclick="switchSection('sales',this)"><i class="fas fa-chart-bar"></i><span>Ventas</span></button>
+    <button class="nav-btn" onclick="switchSection('kitchen',this)"><i class="fas fa-fire-burner"></i><span>Cocina</span></button>
+    <button class="nav-btn protected" onclick="switchSection('menu-admin',this)"><i class="fas fa-burger"></i><span>Menú</span></button>
+    <button class="nav-btn protected" onclick="switchSection('inventory',this)"><i class="fas fa-box"></i><span>Inventario</span></button>
+    <button class="nav-btn protected" onclick="switchSection('expenses',this)"><i class="fas fa-receipt"></i><span>Gastos</span></button>
+  </nav>
+
+  <main class="app-main">
+
+    <!-- ====== PEDIDOS ====== -->
+    <section id="section-orders" class="section active">
+      <div id="criticalStockBanner" class="critical-banner" style="display:none"></div>
+      <div class="orders-layout">
+        <div class="menu-panel">
+          <div class="panel-header">
+            <h2>Menú</h2>
+            <div class="menu-search-wrap">
+              <i class="fas fa-search menu-search-icon"></i>
+              <input type="text" id="menuSearchInput" class="menu-search-input" placeholder="Buscar..." oninput="searchMenu(this.value)"/>
+            </div>
+          </div>
+          <div class="category-filters" id="categoryFilters"></div>
+          <div class="menu-grid" id="menuGrid"></div>
+        </div>
+        <div class="order-panel">
+          <div class="panel-header">
+            <h2 id="currentTableLabel">Mesa 1</h2>
+            <div class="order-header-actions">
+              <button class="btn-discount" onclick="openDiscountModal()" title="Descuento"><i class="fas fa-tag"></i></button>
+              <button class="btn-print-order" onclick="printCurrentOrder()" title="Imprimir comanda"><i class="fas fa-print"></i></button>
+              <button class="btn-clear" onclick="clearOrder()" title="Limpiar"><i class="fas fa-trash"></i></button>
+            </div>
+          </div>
+          <div class="table-buttons-wrap" id="tableButtonsContainer"></div>
+          <div class="order-items" id="orderItems"></div>
+          <div class="order-footer">
+            <div id="discountRow" class="discount-row" style="display:none">
+              <span>Descuento</span><span id="discountAmount" style="color:var(--green)"></span>
+            </div>
+            <div class="order-total"><span>TOTAL</span><span class="total-amount" id="orderTotalFinal">$0</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:.7rem;color:var(--text-3);padding:.1rem 0 .4rem">
+              <span>Subtotal</span><span id="orderTotal">$0</span>
+            </div>
+            <button class="btn-close-account" onclick="openCloseAccount()" id="btnCloseAccount" disabled>
+              <i class="fas fa-cash-register"></i> Cobrar
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====== VENTAS ====== -->
+    <section id="section-sales" class="section">
+      <div class="section-header">
+        <h2>Ventas</h2>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button class="btn-secondary" onclick="manualBackup()" title="Descargar respaldo"><i class="fas fa-download"></i> <span class="btn-label">Respaldo</span></button>
+          <button class="btn-secondary" onclick="exportSalesCSV()"><i class="fas fa-file-csv"></i> <span class="btn-label">CSV</span></button>
+          <button class="btn-secondary" onclick="renderSales()"><i class="fas fa-sync"></i></button>
+        </div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card highlight"><div class="stat-icon">☀️</div><div class="stat-info"><p>Hoy</p><h3 id="salesDay">$0</h3><small id="salesDayCount">0 pedidos</small></div></div>
+        <div class="stat-card"><div class="stat-icon">📅</div><div class="stat-info"><p>Semana</p><h3 id="salesWeek">$0</h3><small id="salesWeekCount">0 pedidos</small></div></div>
+        <div class="stat-card"><div class="stat-icon">📆</div><div class="stat-info"><p>Mes</p><h3 id="salesMonth">$0</h3><small id="salesMonthCount">0 pedidos</small></div></div>
+        <div class="stat-card"><div class="stat-icon">⭐</div><div class="stat-info"><p>Estrella del mes</p><h3 id="topProduct" style="font-size:.85rem">—</h3><small id="topProductCount">—</small></div></div>
+      </div>
+      <!-- ESTADÍSTICAS AVANZADAS -->
+      <div id="advancedStats" class="advanced-stats"></div>
+      <div id="salesChart" class="sales-chart-wrap" style="display:none"><canvas id="salesChartCanvas"></canvas></div>
+      <div class="sales-history">
+        <div class="history-header">
+          <h3>Historial</h3>
+          <div style="display:flex;gap:.5rem;align-items:center">
+            <div class="sales-search-wrap">
+              <i class="fas fa-search" style="position:absolute;left:.55rem;top:50%;transform:translateY(-50%);color:var(--text-3);font-size:.7rem;pointer-events:none"></i>
+              <input type="text" class="sales-search-input" placeholder="Buscar..." oninput="searchSales(this.value)"/>
+            </div>
+            <select id="salesFilter" onchange="onSalesFilterChange(this.value)">
+              <option value="today">Hoy</option>
+              <option value="week">Esta semana</option>
+              <option value="month">Este mes</option>
+              <option value="all">Todo</option>
+            </select>
+          </div>
+        </div>
+        <div id="salesList" class="sales-list"></div>
+      </div>
+    </section>
+
+    <!-- ====== MENÚ ADMIN ====== -->
+    <section id="section-menu-admin" class="section">
+      <div class="section-header">
+        <h2>Gestión del Menú</h2>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button class="btn-secondary" onclick="openProfitabilityModal()"><i class="fas fa-chart-pie"></i> <span class="btn-label">Rentabilidad</span></button>
+          <button class="btn-primary" onclick="openProductModal()"><i class="fas fa-plus"></i> <span class="btn-label">Nuevo Producto</span></button>
+        </div>
+      </div>
+      <div class="category-filters" id="menuAdminFilters"></div>
+      <div class="menu-admin-grid" id="menuAdminGrid"></div>
+    </section>
+
+    <!-- ====== INVENTARIO ====== -->
+    <section id="section-inventory" class="section">
+      <div class="section-header">
+        <h2>Inventario</h2>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button class="btn-secondary" onclick="openSuppliersModal()"><i class="fas fa-truck"></i> <span class="btn-label">Proveedores</span></button>
+          <button class="btn-secondary" onclick="openQuickCount()"><i class="fas fa-clipboard-list"></i> <span class="btn-label">Conteo</span></button>
+          <button class="btn-secondary" onclick="openIngredientModal()"><i class="fas fa-plus"></i> <span class="btn-label">Ingrediente</span></button>
+          <button class="btn-primary" onclick="openPurchaseModal()"><i class="fas fa-shopping-cart"></i> <span class="btn-label">Compra</span></button>
+        </div>
+      </div>
+      <div class="inventory-grid" id="inventoryGrid"></div>
+    </section>
+
+    <!-- ====== GASTOS ====== -->
+    <section id="section-expenses" class="section">
+      <div class="section-header">
+        <h2>Gastos y Compras</h2>
+        <button class="btn-primary" onclick="openPurchaseModal()"><i class="fas fa-plus"></i> <span class="btn-label">Nueva compra</span></button>
+      </div>
+      <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat-card highlight"><div class="stat-icon">☀️</div><div class="stat-info"><p>Hoy</p><h3 id="expenseDay">$0</h3></div></div>
+        <div class="stat-card"><div class="stat-icon">📅</div><div class="stat-info"><p>Semana</p><h3 id="expenseWeek">$0</h3></div></div>
+        <div class="stat-card"><div class="stat-icon">📆</div><div class="stat-info"><p>Mes</p><h3 id="expenseMonth">$0</h3></div></div>
+      </div>
+      <div class="net-profit-card">
+        <div><p class="net-profit-label">Ganancia neta del período</p><p class="net-profit-hint">Ingresos − Costo de compras registradas</p></div>
+        <span id="netProfitDisplay" class="net-profit-value">$0</span>
+      </div>
+      <div class="sales-history" style="margin-top:.75rem">
+        <div class="history-header">
+          <h3>Compras registradas</h3>
+          <select id="expenseFilter" onchange="renderExpenses()">
+            <option value="today">Hoy</option><option value="week">Esta semana</option>
+            <option value="month">Este mes</option><option value="all">Todo</option>
+          </select>
+        </div>
+        <div id="expenseList" class="sales-list"></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
